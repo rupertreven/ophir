@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="nl-BE">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#142e28">
+  <meta name="description" content="Ophir vergelijkt liquiditeit en opbrengst voor EUR-treasuryscenario’s.">
+  <title>Ophir · Treasury</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Ga naar inhoud</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overzicht" aria-label="Ophir overzicht">
+        <span class="brand-mark" aria-hidden="true"></span><span>ophir</span>
+      </a>
+      <nav aria-label="Werkruimte">
+        <a href="#overzicht" class="current"><span class="nav-icon" aria-hidden="true">◫</span> Overzicht</a>
+        <a href="#prognose"><span class="nav-icon" aria-hidden="true">≋</span> Kasprognose</a>
+        <a href="#vergelijking"><span class="nav-icon" aria-hidden="true">⇄</span> Vergelijking</a>
+        <a href="#scenarioarchief"><span class="nav-icon" aria-hidden="true">⊞</span> Scenario’s</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="environment"><span></span> Pilot · België</span>
+        <button type="button" id="feedback-open" class="sidebar-button" hidden>Geef feedback</button>
+        <button type="button" id="account-button" class="sidebar-button">Aanmelden</button>
+      </div>
+    </aside>
+
+    <main id="main">
+      <header class="page-header" id="overzicht">
+        <div class="breadcrumbs"><span>Werkruimte</span><span aria-hidden="true">/</span><strong>Treasury</strong></div>
+        <div class="title-row">
+          <div>
+            <div class="eyebrow" id="workspace-label">Fictieve demo</div>
+            <h1>Treasuryoverzicht</h1>
+            <p>Zie hoeveel cash je kan vrijmaken en wat twee scenario’s opleveren.</p>
+          </div>
+          <div class="actions">
+            <button type="button" class="button secondary" id="report" disabled>Rapport downloaden</button>
+            <button type="submit" form="scenario-form" class="button primary">Scenario opslaan</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="notice" id="pilot-notice">
+        <span class="notice-icon" aria-hidden="true">i</span>
+        <p>Gebruik fictieve bedragen tot de pilotvoorwaarden voor jouw onderneming bevestigd zijn.</p>
+        <button type="button" class="text-button" id="demo-load">Demodata laden <span aria-hidden="true">↗</span></button>
+      </div>
+
+      <div class="metrics" aria-label="Kerncijfers">
+        <article class="metric">
+          <span class="metric-label">Inzetbare cash</span>
+          <strong id="metric-deployable">—</strong>
+          <span class="metric-detail">Boven je operationele buffer</span>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Laagste kassaldo</span>
+          <strong id="metric-low">—</strong>
+          <span class="metric-detail" id="metric-low-date">Tijdens de prognose</span>
+        </article>
+        <article class="metric emphasis">
+          <span class="metric-label">Verschil in opbrengst</span>
+          <strong id="metric-difference">—</strong>
+          <span class="metric-detail">Getokeniseerd min bank, na kosten</span>
+        </article>
+      </div>
+
+      <section class="panel forecast" aria-labelledby="forecast-heading">
+        <div class="panel-header">
+          <div>
+            <h2 id="forecast-heading">Verwachte kaspositie</h2>
+            <p id="forecast-period">Dagelijkse prognose in EUR</p>
+          </div>
+          <div class="legend">
+            <span><i class="legend-cash"></i> Kassaldo</span>
+            <span><i class="legend-buffer"></i> Minimumbuffer</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart" role="img" aria-label="Grafiek van het kassaldo en de minimumbuffer"></canvas>
+        </div>
+        <div class="chart-caption"><span id="forecast-foot">Gebaseerd op het beginsaldo en de ingevoerde kasstromen.</span><a href="#prognose">Prognose aanpassen <span aria-hidden="true">↘</span></a></div>
+      </section>
+
+      <div class="status" id="analysis-status" role="status" aria-live="polite"></div>
+
+      <form id="scenario-form">
+        <section class="panel" id="prognose" aria-labelledby="cash-heading">
+          <div class="panel-header">
+            <div><h2 id="cash-heading">Kasprognose</h2><p>Voer je kassaldo en geplande ontvangsten en betalingen in.</p></div>
+            <button class="button secondary small" type="button" id="new-scenario">Nieuw scenario</button>
+          </div>
+          <div class="settings">
+            <label class="field wide">Scenarionaam<input name="name" autocomplete="off" maxlength="100" required></label>
+            <label class="field">Startdatum<input name="startDate" type="date" required></label>
+            <label class="field">Looptijd (dagen)<input name="horizonDays" type="number" min="1" max="365" step="1" required></label>
+            <label class="field">Beginsaldo (€)<input name="openingCash" type="number" min="0" max="10000000000" step="0.01" required></label>
+            <label class="field">Minimumbuffer (€)<input name="buffer" type="number" min="0" max="10000000000" step="0.01" required></label>
+          </div>
+
+          <div class="cashflow-header">
+            <div><h3>Kasstromen</h3><p>Ontvangsten zijn positief, betalingen negatief.</p></div>
+            <div class="actions">
+              <button class="button secondary small" id="csv-template" type="button">CSV-voorbeeld</button>
+              <button class="button secondary small" id="csv-trigger" type="button">CSV importeren</button>
+              <button class="button secondary small" id="add-flow" type="button">Kasstroom toevoegen</button>
+              <input type="file" id="csv-file" accept=".csv,.tsv,text/csv,text/tab-separated-values" hidden>
+            </div>
+          </div>
+          <p class="inline-status" id="csv-status" role="status" hidden></p>
+          <div class="table-wrap">
+            <table class="flows-table">
+              <thead><tr><th scope="col">Datum</th><th scope="col">Bedrag (€)</th><th scope="col">Omschrijving</th><th scope="col"><span class="screenreader">Actie</span></th></tr></thead>
+              <tbody id="flows"></tbody>
+            </table>
+          </div>
+          <p class="empty-state" id="flow-empty" hidden>Voeg een kasstroom toe of importeer een CSV met de kolommen datum, bedrag en eventueel omschrijving.</p>
+        </section>
+
+        <section class="panel" id="vergelijking" aria-labelledby="compare-heading">
+          <div class="panel-header">
+            <div><h2 id="compare-heading">Scenariovergelijking</h2><p>Vergelijk de opbrengst over dezelfde looptijd op basis van je eigen aannames.</p></div>
+          </div>
+          <div class="instrument-grid">
+            <fieldset>
+              <legend>Bankscenario</legend>
+              <div class="instrument-fields">
+                <label class="field">Brutorendement per jaar (%)<input name="bank-yield" type="number" min="-100" max="100" step="0.0001" required></label>
+                <label class="field">Kosten per jaar (%)<input name="bank-fee" type="number" min="0" max="100" step="0.0001" required></label>
+                <label class="field">Vaste kosten (€)<input name="bank-fixed" type="number" min="0" max="10000000000" step="0.01" required></label>
+                <label class="field">Opnametermijn (dagen)<input name="bank-lag" type="number" min="0" max="30" step="1" required></label>
+              </div>
+              <dl class="instrument-results">
+                <div><dt>Opbrengst na kosten</dt><dd id="bank-proceeds">—</dd></div>
+                <div><dt>Extra buffertekort tijdens opname</dt><dd id="bank-risk">—</dd></div>
+                <div><dt>Cash beschikbaar na opname</dt><dd id="bank-date">—</dd></div>
+              </dl>
+            </fieldset>
+            <fieldset>
+              <legend>Getokeniseerd scenario</legend>
+              <div class="instrument-fields">
+                <label class="field">Brutorendement per jaar (%)<input name="tokenized-yield" type="number" min="-100" max="100" step="0.0001" required></label>
+                <label class="field">Kosten per jaar (%)<input name="tokenized-fee" type="number" min="0" max="100" step="0.0001" required></label>
+                <label class="field">Vaste kosten (€)<input name="tokenized-fixed" type="number" min="0" max="10000000000" step="0.01" required></label>
+                <label class="field">Opnametermijn (dagen)<input name="tokenized-lag" type="number" min="0" max="30" step="1" required></label>
+              </div>
+              <dl class="instrument-results">
+                <div><dt>Opbrengst na kosten</dt><dd id="tokenized-proceeds">—</dd></div>
+                <div><dt>Extra buffertekort tijdens opname</dt><dd id="tokenized-risk">—</dd></div>
+                <div><dt>Cash beschikbaar na opname</dt><dd id="tokenized-date">—</dd></div>
+              </dl>
+            </fieldset>
+          </div>
+          <p class="model-note">De opbrengst is een simulatie vóór belastingen. De berekening gebruikt enkelvoudig rendement op kalenderbasis (dagen gedeeld door 365). Volgens dit model vraag je op de einddatum je geld terug. De opnametermijn bepaalt vanaf wanneer het geld opnieuw beschikbaar is. De bufferberekening gebruikt het dagsaldo en de hoofdsom, zonder intradayvolgorde of aparte reserve voor productkosten. De prognose stopt op de einddatum. Eventuele buffertekorten tijdens de opnametermijn staan afzonderlijk vermeld. Tegenpartijrisico en boekhoudkundige verwerking vallen buiten de simulatie.</p>
+        </section>
+      </form>
+
+      <section class="panel" id="scenarioarchief" aria-labelledby="saved-heading">
+        <div class="panel-header"><div><h2 id="saved-heading">Opgeslagen scenario’s</h2><p id="saved-help">Meld je aan om scenario’s te bewaren en opnieuw te openen.</p></div></div>
+        <ul class="saved-list" id="saved-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="account-dialog" aria-labelledby="account-heading">
+    <form id="account-form">
+      <div class="dialog-heading"><h2 id="account-heading">Aanmelden</h2><button type="button" class="icon-button" id="account-close" aria-label="Aanmeldvenster sluiten">×</button></div>
+      <p id="account-explanation">Open je persoonlijke werkruimte.</p>
+      <label class="field">E-mailadres<input name="email" type="email" autocomplete="email" required></label>
+      <label class="field">Wachtwoord<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <p id="account-status" class="inline-status" role="status" hidden></p>
+      <button type="submit" class="button primary" id="account-submit">Aanmelden</button>
+      <button type="button" class="text-button" id="account-toggle" hidden>Account maken</button>
+    </form>
+  </dialog>
+
+  <dialog id="profile-dialog" aria-labelledby="profile-heading">
+    <div class="dialog-content">
+      <div class="dialog-heading"><h2 id="profile-heading">Account</h2><button type="button" class="icon-button" id="profile-close" aria-label="Accountvenster sluiten">×</button></div>
+      <p id="profile-email"></p>
+      <p id="profile-status" class="inline-status" role="status" hidden></p>
+      <button type="button" class="button secondary" id="logout">Afmelden</button>
+      <button type="button" class="text-button danger" id="delete-account">Account en opgeslagen scenario’s verwijderen</button>
+    </div>
+  </dialog>
+
+  <dialog id="feedback-dialog" aria-labelledby="feedback-heading">
+    <form id="feedback-form">
+      <div class="dialog-heading"><h2 id="feedback-heading">Geef feedback</h2><button type="button" class="icon-button" id="feedback-close" aria-label="Feedbackvenster sluiten">×</button></div>
+      <label class="field">Wat mis je in je dagelijkse treasurywerk?<textarea name="message" required maxlength="1500" rows="5"></textarea></label>
+      <p id="feedback-status" class="inline-status" role="status" hidden></p>
+      <button type="submit" class="button primary">Versturen</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="nl-BE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ophir | Treasury-simulator</title>
+<style>
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #172b29; background: #f3f4ef; }
+body { margin: 0 auto; max-width: 58rem; padding: 2rem 1rem; }
+header { background: #142d29; color: #fff; padding: 2rem; border-radius: 1rem; }
+header p { color: #cbe2d6; }
+h1 { margin: .5rem 0; } h2 { font-size: 1.15rem; margin: 0 0 1rem; }
+section { background: white; padding: 1.25rem; border-radius: 1rem; margin-top: 1rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+label { display: block; margin-bottom: .65rem; font-size: .9rem; }
+input { display: block; box-sizing: border-box; width: 100%; padding: .55rem; margin-top: .25rem; border: 1px solid #798e86; border-radius: .35rem; font: inherit; }
+fieldset { min-width: 0; border: 1px solid #ccd5ce; border-radius: .5rem; }
+output { display: block; font-size: 1.45rem; font-weight: 700; margin: .25rem 0 .75rem; }
+small { display: block; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+<strong>OPHIR</strong>
+<h1>Treasury-simulator</h1>
+<p>Bereken hoeveel cash je kan inzetten en vergelijk twee scenario’s op dezelfde looptijd.</p>
+</header>
+<form id="scenario">
+<section>
+<h2>Cashpositie</h2>
+<div class="grid">
+<label>Beschikbare cash (€)<input name="cash" type="number" min="0" step="0.01" value="25000000" required></label>
+<label>Minimale operationele buffer (€)<input name="buffer" type="number" min="0" step="0.01" value="8000000" required></label>
+<label>Grootste cumulatieve netto-uitstroom (€)<input name="outflow" type="number" min="0" step="0.01" value="7000000" required></label>
+<label>Looptijd (kalenderdagen)<input name="days" type="number" min="1" max="365" step="1" value="90" required></label>
+</div>
+<small>Bereken de netto-uitstroom vanaf vandaag tot elk moment in de looptijd en vul het hoogste bedrag in, of € 0 als er geen netto-uitstroom is. Tel de operationele buffer daar apart bij.</small>
+</section>
+<section>
+<h2>Scenario’s vergelijken</h2>
+<div class="grid">
+<fieldset><legend>Bankscenario</legend>
+<label>Brutorendement per jaar (%)<input name="bankRate" type="number" step="0.01" value="2.50" required></label>
+<label>Variabele kosten per jaar (%)<input name="bankCost" type="number" min="0" step="0.01" value="0.05" required></label>
+<label>Vaste kosten voor de looptijd (€)<input name="bankFixed" type="number" min="0" step="0.01" value="1000" required></label>
+</fieldset>
+<fieldset><legend>Tokenized scenario</legend>
+<label>Brutorendement per jaar (%)<input name="tokenRate" type="number" step="0.01" value="2.70" required></label>
+<label>Variabele kosten per jaar (%)<input name="tokenCost" type="number" min="0" step="0.01" value="0.20" required></label>
+<label>Vaste kosten voor de looptijd (€)<input name="tokenFixed" type="number" min="0" step="0.01" value="1500" required></label>
+</fieldset>
+</div>
+</section>
+<section aria-live="polite">
+<h2>Uitkomst voor de gekozen looptijd</h2>
+<div class="grid">
+<div>Inzetbare cash<output id="deployable"></output></div>
+<div>Bank na kosten<output id="bank"></output></div>
+<div>Tokenized na kosten<output id="token"></output></div>
+<div>Verschil tokenized min bank<output id="difference"></output></div>
+</div>
+<small>Fictieve scenario’s. De berekening gebruikt enkelvoudig rendement op basis van dagen gedeeld door 365. Belastingen, risico en verschillen in de beschikbaarheid van cash zitten buiten deze berekening.</small>
+</section>
+</form>
+<script>
+function simulate(input) {
+  const deployable = Math.max(0, input.cash - input.buffer - input.outflow);
+  const period = input.days / 365;
+  function proceeds(rate, cost, fixed) {
+    return deployable === 0 ? 0 : deployable * (rate - cost) / 100 * period - fixed;
+  }
+  const bank = proceeds(input.bankRate, input.bankCost, input.bankFixed);
+  const token = proceeds(input.tokenRate, input.tokenCost, input.tokenFixed);
+  return { deployable, bank, token, difference: token - bank };
+}
+
+const form = document.querySelector('#scenario');
+const currency = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' });
+const outputs = [...form.querySelectorAll('output')];
+function update() {
+  const input = Object.fromEntries([...form.querySelectorAll('input')]
+    .map(field => [field.name, field.valueAsNumber]));
+  const valid = form.matches(':valid') && Object.values(input).every(Number.isFinite);
+  const result = valid ? simulate(input) : {};
+  for (const output of outputs) {
+    const value = result[output.id];
+    output.value = Number.isFinite(value) ? currency.format(value) : '—';
+  }
+}
+form.addEventListener('input', update);
+form.addEventListener('submit', event => event.preventDefault());
+update();
+</script>
+</body>
+</html>
