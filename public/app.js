@@ -31,7 +31,7 @@ const state = {
 
 async function request(path, options = {}) {
   const { method = 'GET', data, signal } = options;
-  const response = await fetch('/api/' + path, {
+  const response = await fetch('/treasury/v1/' + path, {
     method,
     headers: data === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data),
@@ -255,7 +255,7 @@ function drawChart() {
   const right = width - 5;
   const baseline = height - 30;
   const last = points.length - 1;
-  const x = index => left + index / last * (right - left);
+  const x = index => left + Math.max(0, index - 1) / (last - 1) * (right - left);
   const y = value => 10 + (top - value) / (top - bottom) * (baseline - 10);
 
   context.textBaseline = 'middle';
@@ -311,10 +311,10 @@ function drawChart() {
     context.fill();
   }
 
-  const ticks = Math.min(last, width > 570 ? 5 : 3);
+  const ticks = Math.min(last - 1, width > 570 ? 5 : 3);
   context.fillStyle = '#52635a';
   for (let tick = 0; tick <= ticks; tick += 1) {
-    const index = Math.round(tick / ticks * last);
+    const index = 1 + Math.round(tick / ticks * (last - 1));
     const label = forecastIntl.format(new Date(points[index].date + 'T00:00:00Z'));
     context.textAlign = tick === 0 ? 'left' : tick === ticks ? 'right' : 'center';
     context.fillText(label, x(index), height - 13);

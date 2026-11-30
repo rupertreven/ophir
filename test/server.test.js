@@ -51,7 +51,7 @@ function sessionCookie(response) {
 }
 
 async function register(request, user) {
-  const response = await request('/api/register', { method: 'POST', data: user });
+  const response = await request('/treasury/v1/register', { method: 'POST', data: user });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { user: { email: user.email.trim().toLowerCase() } });
   return sessionCookie(response);
@@ -67,7 +67,7 @@ test('serves the application and health endpoint without a session', async t => 
   assert.match(response.headers.get('content-type'), /text\/html/);
   assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.match(await response.text(), /Ophir/i);
-  response = await request('/api/session');
+  response = await request('/treasury/v1/session');
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), { user: null, registrationOpen: true });
 });
@@ -75,52 +75,52 @@ test('serves the application and health endpoint without a session', async t => 
 test('requires first-party origin on mutations and permits stateless anonymous analysis', async t => {
   const { request } = await start(t);
   for (const requestOrigin of [null, 'https://other.example.test']) {
-    const response = await request('/api/analyze', { method: 'POST', data: input, requestOrigin });
+    const response = await request('/treasury/v1/analyze', { method: 'POST', data: input, requestOrigin });
     assert.equal(response.status, 403);
   }
-  let response = await request('/api/analyze', { method: 'POST', data: input });
+  let response = await request('/treasury/v1/analyze', { method: 'POST', data: input });
   assert.equal(response.status, 200);
   const result = await response.json();
   assert.equal(result.deployableCash, 10_000_000);
   assert.equal(result.difference, 732.88);
 
-  response = await request('/api/analyze', { method: 'POST', data: { ...input, buffer: -10 } });
+  response = await request('/treasury/v1/analyze', { method: 'POST', data: { ...input, buffer: -10 } });
   assert.equal(response.status, 400);
-  response = await request('/api/scenarios');
+  response = await request('/treasury/v1/scenarios');
   assert.equal(response.status, 401);
 });
 
 test('registers, verifies credentials, rotates authentication and logs out', async t => {
   const { request } = await start(t);
   const cookie = await register(request, { ...firstUser, email: ' CFO@Example.Test ' });
-  let response = await request('/api/register', { method: 'POST', data: firstUser });
+  let response = await request('/treasury/v1/register', { method: 'POST', data: firstUser });
   assert.equal(response.status, 409);
-  response = await request('/api/login', {
+  response = await request('/treasury/v1/login', {
     method: 'POST', data: { ...firstUser, password: 'incorrect-password' }
   });
   assert.equal(response.status, 401);
-  response = await request('/api/session', { cookie });
+  response = await request('/treasury/v1/session', { cookie });
   assert.deepEqual(await response.json(), { user: { email: firstUser.email }, registrationOpen: true });
 
-  response = await request('/api/login', { method: 'POST', data: firstUser, cookie });
+  response = await request('/treasury/v1/login', { method: 'POST', data: firstUser, cookie });
   assert.equal(response.status, 200);
   const refreshedCookie = sessionCookie(response);
   assert.notEqual(refreshedCookie, cookie);
-  response = await request('/api/session', { cookie });
+  response = await request('/treasury/v1/session', { cookie });
   assert.equal((await response.json()).user, null);
 
-  response = await request('/api/logout', { method: 'POST', data: {}, cookie: refreshedCookie });
+  response = await request('/treasury/v1/logout', { method: 'POST', data: {}, cookie: refreshedCookie });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
-  response = await request('/api/session', { cookie: refreshedCookie });
+  response = await request('/treasury/v1/session', { cookie: refreshedCookie });
   assert.equal((await response.json()).user, null);
 });
 
 test('honors closed registration', async t => {
   const { request } = await start(t, { registrationOpen: false });
-  const response = await request('/api/session');
+  const response = await request('/treasury/v1/session');
   assert.deepEqual(await response.json(), { user: null, registrationOpen: false });
-  assert.equal((await request('/api/register', { method: 'POST', data: firstUser })).status, 403);
+  assert.equal((await request('/treasury/v1/register', { method: 'POST', data: firstUser })).status, 403);
 });
 
 test('persists scenario edits, isolates accounts, and supports deletion', async t => {
@@ -130,17 +130,17 @@ test('persists scenario edits, isolates accounts, and supports deletion', async 
   const { request, stop } = await start(t, { databasePath });
   const first = await register(request, firstUser);
   const second = await register(request, secondUser);
-  let response = await request('/api/scenarios', {
+  let response = await request('/treasury/v1/scenarios', {
     method: 'POST', cookie: first, data: { name: ' Eerste scenario ', input: { ...input, extra: true } }
   });
   assert.equal(response.status, 201);
   const { scenario } = await response.json();
   assert.equal(scenario.name, 'Eerste scenario');
   assert.deepEqual(scenario.input, input);
-  const path = '/api/scenarios/' + scenario.id;
+  const path = '/treasury/v1/scenarios/' + scenario.id;
   const data = { name: 'Aangepast scenario', input };
 
-  response = await request('/api/scenarios', { cookie: second });
+  response = await request('/treasury/v1/scenarios', { cookie: second });
   assert.deepEqual(await response.json(), { scenarios: [] });
   assert.equal((await request(path, { method: 'PUT', cookie: second, data })).status, 404);
   assert.equal((await request(path, { method: 'DELETE', cookie: second })).status, 404);
@@ -152,11 +152,11 @@ test('persists scenario edits, isolates accounts, and supports deletion', async 
 
   await stop();
   const { request: restarted } = await start(t, { databasePath });
-  response = await restarted('/api/scenarios', { cookie: first });
+  response = await restarted('/treasury/v1/scenarios', { cookie: first });
   assert.deepEqual(await response.json(), { scenarios: [updated] });
   response = await restarted(path, { method: 'DELETE', cookie: first });
   assert.equal(response.status, 200);
-  response = await restarted('/api/scenarios', { cookie: first });
+  response = await restarted('/treasury/v1/scenarios', { cookie: first });
   assert.deepEqual(await response.json(), { scenarios: [] });
 });
 
@@ -164,13 +164,13 @@ test('accepts pilot feedback and removes account data when the account is delete
   const { request } = await start(t);
   const cookie = await register(request, firstUser);
   const data = { message: 'Er staat sneller een besluit klaar.' };
-  assert.equal((await request('/api/feedback', { method: 'POST', data })).status, 401);
-  assert.equal((await request('/api/feedback', { method: 'POST', data: { message: '' }, cookie })).status, 400);
-  assert.equal((await request('/api/feedback', { method: 'POST', data, cookie })).status, 201);
-  assert.equal((await request('/api/scenarios', { method: 'POST', data: { name: 'Test', input }, cookie })).status, 201);
-  assert.equal((await request('/api/account', { method: 'DELETE', cookie })).status, 200);
-  assert.equal((await request('/api/scenarios', { cookie })).status, 401);
-  assert.equal((await request('/api/login', { method: 'POST', data: firstUser })).status, 401);
+  assert.equal((await request('/treasury/v1/feedback', { method: 'POST', data })).status, 401);
+  assert.equal((await request('/treasury/v1/feedback', { method: 'POST', data: { message: '' }, cookie })).status, 400);
+  assert.equal((await request('/treasury/v1/feedback', { method: 'POST', data, cookie })).status, 201);
+  assert.equal((await request('/treasury/v1/scenarios', { method: 'POST', data: { name: 'Test', input }, cookie })).status, 201);
+  assert.equal((await request('/treasury/v1/account', { method: 'DELETE', cookie })).status, 200);
+  assert.equal((await request('/treasury/v1/scenarios', { cookie })).status, 401);
+  assert.equal((await request('/treasury/v1/login', { method: 'POST', data: firstUser })).status, 401);
   const freshCookie = await register(request, firstUser);
-  assert.deepEqual(await (await request('/api/scenarios', { cookie: freshCookie })).json(), { scenarios: [] });
+  assert.deepEqual(await (await request('/treasury/v1/scenarios', { cookie: freshCookie })).json(), { scenarios: [] });
 });

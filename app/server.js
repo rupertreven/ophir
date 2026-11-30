@@ -228,20 +228,20 @@ export function createApp({ databasePath, origin, registrationOpen = false, trus
       response.writeHead(200, { ...securityHeaders, 'Content-Type': asset.type, 'Content-Length': asset.content.length });
       return response.end(method === 'HEAD' ? undefined : asset.content);
     }
-    if (!path.startsWith('/api/')) throw new RequestError(404, 'Pagina niet gevonden.');
+    if (!path.startsWith('/treasury/v1/')) throw new RequestError(404, 'Pagina niet gevonden.');
     if (method !== 'GET' && request.headers.origin !== siteOrigin) {
       throw new RequestError(403, 'Dit verzoek komt van een onbekende oorsprong.');
     }
 
     const user = session(request);
-    if (path === '/api/session' && method === 'GET') {
+    if (path === '/treasury/v1/session' && method === 'GET') {
       return reply(response, 200, { user: user ? { email: user.email } : null, registrationOpen });
     }
-    if (path === '/api/analyze' && method === 'POST') {
+    if (path === '/treasury/v1/analyze' && method === 'POST') {
       rateLimit('analyze', clientIp(request), 120);
       return reply(response, 200, analysis(await readJson(request)));
     }
-    if (path === '/api/register' && method === 'POST') {
+    if (path === '/treasury/v1/register' && method === 'POST') {
       if (!registrationOpen) throw new RequestError(403, 'Registratie is gesloten.');
       rateLimit('register', clientIp(request), 6);
       const { email, password } = credentials(await readJson(request), true);
@@ -255,7 +255,7 @@ export function createApp({ databasePath, origin, registrationOpen = false, trus
       if (result.changes === 0) throw new RequestError(409, 'Dit account kon niet worden aangemaakt. Probeer in te loggen.');
       return startSession(request, response, { id, email });
     }
-    if (path === '/api/login' && method === 'POST') {
+    if (path === '/treasury/v1/login' && method === 'POST') {
       rateLimit('login', clientIp(request), 12);
       const { email, password } = credentials(await readJson(request), false);
       rateLimit('login-account', email, 8);
@@ -266,18 +266,18 @@ export function createApp({ databasePath, origin, registrationOpen = false, trus
       }
       return startSession(request, response, account);
     }
-    if (path === '/api/logout' && method === 'POST') {
+    if (path === '/treasury/v1/logout' && method === 'POST') {
       if (user) sql('DELETE FROM sessions WHERE token = ?').run(user.token);
       request.resume();
       return reply(response, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
     }
     if (!user) throw new RequestError(401, 'Log eerst in.');
-    if (path === '/api/account' && method === 'DELETE') {
+    if (path === '/treasury/v1/account' && method === 'DELETE') {
       request.resume();
       sql('DELETE FROM users WHERE id = ?').run(user.id);
       return reply(response, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
     }
-    if (path === '/api/feedback' && method === 'POST') {
+    if (path === '/treasury/v1/feedback' && method === 'POST') {
       const { message } = await readJson(request);
       if (typeof message !== 'string' || !message.trim() || message.length > 2000) {
         throw new RequestError(400, 'Gebruik 1 tot 2.000 tekens voor je feedback.');
@@ -288,11 +288,11 @@ export function createApp({ databasePath, origin, registrationOpen = false, trus
       sql('INSERT INTO feedback VALUES (?, ?, ?, ?)').run(randomUUID(), user.id, message.trim(), new Date().toISOString());
       return reply(response, 201, { ok: true });
     }
-    if (path === '/api/scenarios' && method === 'GET') {
+    if (path === '/treasury/v1/scenarios' && method === 'GET') {
       const scenarios = sql('SELECT * FROM scenarios WHERE user_id = ? ORDER BY updated_at DESC, id').all(user.id).map(toScenario);
       return reply(response, 200, { scenarios });
     }
-    if (path === '/api/scenarios' && method === 'POST') {
+    if (path === '/treasury/v1/scenarios' && method === 'POST') {
       const scenario = { id: randomUUID(), ...scenarioData(await readJson(request)), updatedAt: new Date().toISOString() };
       if (sql('SELECT count(*) AS total FROM scenarios WHERE user_id = ?').get(user.id).total >= maxScenarios) {
         throw new RequestError(409, 'Je hebt het maximumaantal scenario’s bereikt.');
@@ -300,7 +300,7 @@ export function createApp({ databasePath, origin, registrationOpen = false, trus
       sql('INSERT INTO scenarios VALUES (?, ?, ?, ?, ?)').run(scenario.id, user.id, scenario.name, JSON.stringify(scenario.input), scenario.updatedAt);
       return reply(response, 201, { scenario });
     }
-    const id = path.match(/^\/api\/scenarios\/([0-9a-f-]{36})$/)?.[1];
+    const id = path.match(/^\/treasury\/v1\/scenarios\/([0-9a-f-]{36})$/)?.[1];
     if (id && method === 'PUT') {
       const scenario = { id, ...scenarioData(await readJson(request)), updatedAt: new Date().toISOString() };
       const result = sql('UPDATE scenarios SET name = ?, input = ?, updated_at = ? WHERE id = ? AND user_id = ?')
